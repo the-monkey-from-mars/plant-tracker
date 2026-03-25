@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Plant Tracker">
+<meta name="theme-color" content="#f7f4ef">
+<title>Plant Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── reset & base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:       #f7f4ef;
+    --surface:  #ffffff;
+    --surface2: #f0ece4;
+    --border:   #e2ddd5;
+    --text:     #1a1714;
+    --muted:    #7a7268;
+    --hint:     #b0a99f;
+    --green:    #3a6b47;
+    --green-bg: #eaf3ec;
+    --amber:    #8a5e1a;
+    --amber-bg: #fdf3e0;
+    --red:      #9b2e2e;
+    --red-bg:   #fdeaea;
+    --accent:   #3a6b47;
+    --radius:   14px;
+    --radius-sm:8px;
+  }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+
+  /* ── layout ── */
+  #app { max-width: 480px; margin: 0 auto; padding: 0 0 5rem; min-height: 100vh; }
+
+  /* ── top bar ── */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--bg);
+    padding: 1.1rem 1.25rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-title { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--text); line-height: 1.1; }
+  .topbar-sub { font-size: 12px; color: var(--muted); margin-top: 1px; letter-spacing: 0.01em; }
+  .sync-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .filter-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; font-weight: 400;
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-btn.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .sync-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; color: var(--muted);
+    background: none; border: none; cursor: pointer;
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px 0;
+  }
+  .sync-btn svg { width: 13px; height: 13px; stroke: var(--muted); }
+  .sync-btn.syncing svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── status banner ── */
+  #statusBanner {
+    font-size: 12px; text-align: center; padding: 6px 1rem;
+    display: none; transition: all 0.2s;
+  }
+  #statusBanner.show { display: block; }
+  #statusBanner.ok  { background: var(--green-bg); color: var(--green); }
+  #statusBanner.err { background: var(--red-bg);   color: var(--red); }
+  #statusBanner.inf { background: var(--amber-bg); color: var(--amber); }
+
+  /* ── config screen ── */
+  #configScreen {
+    padding: 2rem 1.25rem;
+    display: none;
+  }
+  #configScreen.show { display: block; }
+  .config-title { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 0.5rem; }
+  .config-desc  { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 1.5rem; }
+  .config-step  { font-size: 13px; color: var(--text); margin-bottom: 1rem; line-height: 1.6; }
+  .config-step strong { font-weight: 500; }
+  .config-step a { color: var(--accent); }
+  .config-field { margin-bottom: 1rem; }
+  .config-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: block; }
+  .config-input {
+    width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface);
+    color: var(--text);
+  }
+  .config-input:focus { outline: none; border-color: var(--accent); }
+  .config-save {
+    width: 100%; font-family: 'DM Sans', sans-serif; font-weight: 500;
+    font-size: 15px; padding: 12px;
+    background: var(--text); color: var(--bg);
+    border: none; border-radius: var(--radius-sm); cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .config-save:active { opacity: 0.8; }
+
+  /* ── plant list ── */
+  #plantList { padding: 1rem 1.25rem 0; }
+  .empty-state { text-align: center; padding: 3rem 0; color: var(--hint); font-size: 14px; }
+
+  /* ── plant card ── */
+  .plant-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+    overflow: hidden;
+    transition: box-shadow 0.15s;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 13px 14px; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .card-left { display: flex; align-items: center; gap: 11px; }
+  .plant-emoji {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .plant-name  { font-size: 15px; font-weight: 500; color: var(--text); line-height: 1.25; }
+  .plant-sci   { font-size: 11px; color: var(--muted); font-style: italic; margin-top: 2px; }
+  .card-right  { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .loc-badge   {
+    font-size: 11px; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--surface2);
+    white-space: nowrap;
+  }
+  .water-pill  { font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .w-ok   { color: var(--green); }
+  .w-soon { color: var(--amber); }
+  .w-due  { color: var(--red); }
+
+  /* ── expanded body ── */
+  .card-body { display: none; border-top: 1px solid var(--border); padding: 0 14px 14px; }
+  .card-body.open { display: block; }
+
+  .sec-label {
+    font-size: 10px; font-weight: 500; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--hint);
+    margin: 16px 0 8px;
+  }
+  .care-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .care-item {
+    background: var(--surface2); border-radius: var(--radius-sm);
+    padding: 8px 10px;
+  }
+  .care-item.span2 { grid-column: 1 / -1; }
+  .ci-label { font-size: 10px; color: var(--hint); margin-bottom: 3px; }
+  .ci-val   { font-size: 13px; color: var(--text); line-height: 1.45; }
+
+  .info-block {
+    background: var(--surface2); border-radius: var(--radius-sm);
+    padding: 10px 12px; margin-bottom: 8px;
+  }
+  .ib-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+  .ib-text  { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+  /* ── watering tracker ── */
+  .water-box {
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 11px 12px;
+  }
+  .water-box-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
+  .water-box-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .due-pill { font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 500; }
+  .due-ok   { background: var(--green-bg); color: var(--green); }
+  .due-soon { background: var(--amber-bg); color: var(--amber); }
+  .due-due  { background: var(--red-bg);   color: var(--red); }
+  .water-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .date-input {
+    flex: 1; min-width: 130px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 7px 9px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface);
+    color: var(--text);
+  }
+  .date-input:focus { outline: none; border-color: var(--accent); }
+  .log-btn {
+    font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 7px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface);
+    color: var(--text); cursor: pointer; white-space: nowrap;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .log-btn:active { background: var(--surface2); }
+  .last-logged { font-size: 11px; color: var(--hint); margin-top: 7px; }
+
+  /* ── notes ── */
+  .notes-ta {
+    width: 100%; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--surface);
+    color: var(--text); resize: none; min-height: 60px; line-height: 1.5;
+  }
+  .notes-ta:focus { outline: none; border-color: var(--accent); }
+
+  /* ── add plant ── */
+  #addSection { padding: 0 1.25rem 1rem; }
+  .add-toggle {
+    width: 100%; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    padding: 12px; border: 1px dashed var(--border);
+    border-radius: var(--radius); background: transparent;
+    color: var(--muted); cursor: pointer; transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .add-toggle:active { background: var(--surface2); }
+  .add-form {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px; margin-top: 8px;
+    display: none;
+  }
+  .add-form.open { display: block; }
+  .form-row  { margin-bottom: 10px; }
+  .form-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .fl { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: block; }
+  .fi {
+    width: 100%; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--bg);
+    color: var(--text);
+  }
+  .fi:focus { outline: none; border-color: var(--accent); }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .btn-cancel {
+    font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 8px 16px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: transparent;
+    color: var(--muted); cursor: pointer;
+  }
+  .btn-save {
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    padding: 8px 16px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--text);
+    color: var(--bg); cursor: pointer;
+  }
+
+  /* ── settings fab ── */
+  .fab {
+    position: fixed; bottom: 1.5rem; right: 1.25rem;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--text); border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+    -webkit-tap-highlight-color: transparent;
+    z-index: 20;
+  }
+  .fab svg { width: 18px; height: 18px; stroke: var(--bg); fill: none; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- top bar -->
+  <div class="topbar">
+    <div class="topbar-title">Plant Tracker</div>
+    <div class="topbar-sub">New Hampshire indoor collection</div>
+    <div class="sync-row">
+      <div class="filter-wrap">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('indoor',this)">Indoor</button>
+        <button class="filter-btn" onclick="setFilter('outdoor',this)">Outdoor</button>
+        <button class="filter-btn" onclick="setFilter('due',this)">Water due</button>
+      </div>
+      <button class="sync-btn" id="syncBtn" onclick="syncNow()">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+        Sync
+      </button>
+    </div>
+  </div>
+
+  <div id="statusBanner"></div>
+
+  <!-- config screen (shown when no API key set) -->
+  <div id="configScreen">
+    <div class="config-title">Set up your data store</div>
+    <div class="config-desc">Your plant data will live in JSONBin — a free cloud notepad your app reads and writes from any device. Follow the steps below, then paste your details here.</div>
+
+    <div class="config-step"><strong>Step 1.</strong> Go to <a href="https://jsonbin.io" target="_blank">jsonbin.io</a> and create a free account.</div>
+    <div class="config-step"><strong>Step 2.</strong> After logging in, click <strong>API Keys</strong> in the left sidebar. Copy your <strong>Master Key</strong> (starts with <code>$2b$</code>).</div>
+    <div class="config-step"><strong>Step 3.</strong> Click <strong>Bins → Create a Bin</strong>. Paste in <code>{"plants":[]}</code> as the content and save. Copy the <strong>Bin ID</strong> from the URL or the bin details panel.</div>
+
+    <div class="config-field">
+      <label class="config-label" for="cfgKey">JSONBin Master Key</label>
+      <input class="config-input" id="cfgKey" type="password" placeholder="$2b$10$...">
+    </div>
+    <div class="config-field">
+      <label class="config-label" for="cfgBin">Bin ID</label>
+      <input class="config-input" id="cfgBin" placeholder="e.g. 6638f1e0acd3cb34a86b1234">
+    </div>
+    <button class="config-save" onclick="saveConfig()">Save &amp; start</button>
+  </div>
+
+  <!-- main content -->
+  <div id="plantList"></div>
+  <div id="addSection" style="display:none">
+    <button class="add-toggle" onclick="toggleAddForm()">+ Add plant</button>
+    <div class="add-form" id="addForm">
+      <div class="form-row"><label class="fl">Common name</label><input class="fi" id="nName" placeholder="e.g. Meyer Lemon"></div>
+      <div class="form-row"><label class="fl">Scientific name</label><input class="fi" id="nSci" placeholder="e.g. Citrus × meyeri"></div>
+      <div class="form-row"><label class="fl">Type / variety</label><input class="fi" id="nType" placeholder="e.g. Dwarf citrus"></div>
+      <div class="form-row2">
+        <div><label class="fl">Location</label><select class="fi" id="nLoc"><option>Indoor</option><option>Outdoor</option></select></div>
+        <div><label class="fl">Water every (days)</label><input class="fi" id="nFreq" type="number" min="1" value="7"></div>
+      </div>
+      <div class="form-row"><label class="fl">Temperature</label><input class="fi" id="nTemp" placeholder="e.g. 65–85°F"></div>
+      <div class="form-row2">
+        <div><label class="fl">Soil pH</label><input class="fi" id="nPH" placeholder="6.0–7.0"></div>
+        <div><label class="fl">Light</label><input class="fi" id="nLight" placeholder="Full sun, 6–8 hrs"></div>
+      </div>
+      <div class="form-row"><label class="fl">Watering needs</label><input class="fi" id="nWater" placeholder="e.g. Allow top 2 in. to dry..."></div>
+      <div class="form-row2">
+        <div><label class="fl">Lifespan</label><input class="fi" id="nLife" placeholder="Perennial, 20+ yrs"></div>
+        <div><label class="fl">Fruit / yield</label><input class="fi" id="nFruit" placeholder="~100 fruits/yr"></div>
+      </div>
+      <div class="form-row"><label class="fl">Fruit description</label><input class="fi" id="nDesc" placeholder="Appearance, flavour..."></div>
+      <div class="form-row"><label class="fl">Harvesting</label><input class="fi" id="nHarvest" placeholder="When and how to pick..."></div>
+      <div class="form-row"><label class="fl">Pruning</label><input class="fi" id="nPrune" placeholder="Timing and technique..."></div>
+      <div class="form-row"><label class="fl">Emoji icon</label><input class="fi" id="nEmoji" placeholder="🌱" maxlength="2"></div>
+      <div class="form-actions">
+        <button class="btn-cancel" onclick="toggleAddForm()">Cancel</button>
+        <button class="btn-save" onclick="addPlant()">Add plant</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- settings fab -->
+<button class="fab" onclick="toggleConfig()" title="Settings">
+  <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+</button>
+
+<script>
+// ── config ──────────────────────────────────────────────────────────────────
+const CFG_KEY = 'ptrack_cfg';
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||'{}'); }catch(e){ return {}; } }
+function saveCfg(o){ localStorage.setItem(CFG_KEY, JSON.stringify(o)); }
+
+function saveConfig(){
+  const key = document.getElementById('cfgKey').value.trim();
+  const bin = document.getElementById('cfgBin').value.trim();
+  if(!key || !bin){ showStatus('Please enter both fields.','err'); return; }
+  saveCfg({key, bin});
+  document.getElementById('configScreen').classList.remove('show');
+  document.getElementById('addSection').style.display = '';
+  showStatus('Connected! Loading your plants…','inf');
+  loadFromBin();
+}
+
+function toggleConfig(){
+  const cs = document.getElementById('configScreen');
+  if(cs.classList.contains('show')){ cs.classList.remove('show'); document.getElementById('addSection').style.display=''; }
+  else {
+    const cfg = loadCfg();
+    document.getElementById('cfgKey').value = cfg.key||'';
+    document.getElementById('cfgBin').value = cfg.bin||'';
+    cs.classList.add('show');
+    document.getElementById('addSection').style.display='none';
+    document.getElementById('plantList').innerHTML='';
+  }
+}
+
+// ── data ─────────────────────────────────────────────────────────────────────
+const DEFAULT_PLANTS = [
+  {id:1,name:'Meiwa Kumquat',sci:"Citrus japonica 'Meiwa'",type:'Dwarf citrus, evergreen',location:'Indoor',icon:'🍊',
+   temp:'60–85°F (16–29°C); protect from frost below 22°F',ph:'5.5–7.0',
+   light:'Full sun, 6–8 hrs direct; south-facing window or grow light',
+   water:'Allow top 2 in. to dry between waterings; water deeply then drain fully',
+   lifespan:'Perennial evergreen; 20–50+ yrs in containers',
+   fruit:'Dozens to hundreds per year on mature tree; late fall–winter harvest',
+   description:'Small, round to oval fruit ~1–1.5 in. diameter; vibrant orange skin with prominent oil glands. Thick, sweet rind with mildly acidic pale-orange flesh divided into 6–7 segments. Lower acidity than most kumquats — one of the sweetest varieties, often eaten whole.',
+   harvesting:'Harvest late fall through winter when fruit turns fully bright orange and yields slightly to gentle pressure. Snip with scissors or twist gently — do not pull. Fruit can hang on tree for months once ripe. Hand-pollinate indoors by brushing between open flowers.',
+   pruning:'Minimal pruning needed. In late winter or early spring, remove dead, damaged, or crossing branches. Lightly shape to improve airflow. Avoid pruning during flowering or fruiting. Disinfect tools between cuts.',
+   waterFreq:7,lastWatered:'',notes:''},
+  {id:2,name:'Tiny Tim Tomato',sci:"Solanum lycopersicum 'Tiny Tim'",type:'Micro dwarf, determinate',location:'Indoor',icon:'🍅',
+   temp:'65–85°F (18–29°C); germinate soil at 70–85°F',ph:'5.8–7.0',
+   light:'Full sun, 6–8 hrs direct; bright south-facing window or grow light',
+   water:'Water every 1–2 days; keep soil consistently moist but not soggy; ~0.5 in. per watering',
+   lifespan:'Annual; matures in 60–75 days; fruits for ~2 weeks then completes life cycle',
+   fruit:'50–100+ cherry tomatoes per plant in one concentrated harvest flush',
+   description:'Tiny scarlet cherry tomatoes ~¾–1 in. diameter; juicy with balanced sweet-tart flavour. Deep green bushy foliage on a plant reaching just 12–18 in. tall. Determinate — all fruit ripens in a concentrated window.',
+   harvesting:'Harvest when fully deep red and slightly soft. Shake flowering clusters to aid self-pollination indoors. One main flush — harvest promptly as all fruit ripens quickly.',
+   pruning:'No pruning necessary — pruning a determinate variety reduces yield. Allow natural bushy form. Remove only yellowing or dead leaves.',
+   waterFreq:2,lastWatered:'',notes:''},
+  {id:3,name:'Orange Hat Tomato',sci:"Solanum lycopersicum 'Orange Hat'",type:'Micro dwarf, indeterminate tendency',location:'Indoor',icon:'🍅',
+   temp:'65–85°F (18–29°C); min 55°F nights for fruit set',ph:'5.8–7.0',
+   light:'Full sun, 6+ hrs; tolerates 12+ hrs LED grow light well',
+   water:'Water when top 1 in. of soil feels dry; keep consistently moist; avoid waterlogging',
+   lifespan:'Annual; matures in ~55–65 days; re-sets flowers for extended indoor production',
+   fruit:'30–50+ orange cherry tomatoes per flush; re-sets flowers after each harvest',
+   description:'Extra-dwarf plant 6–9 in. tall producing abundant bright orange cherry tomatoes ~¾ in. diameter. Fruit starts green, ripens through yellow to deep orange. Sweet, fruity flavour with mild acidity and tender skin.',
+   harvesting:'Harvest when fully orange. Gently twist or snip. Harvest promptly to prevent splitting and redirect energy into new fruit. Shake stems to aid pollination when flowers are open.',
+   pruning:'Light pruning only — remove overlapping foliage covering fruit to improve airflow and light. Trim dead or yellowing leaves. Avoid heavy pruning on this compact plant.',
+   waterFreq:3,lastWatered:'',notes:''},
+  {id:4,name:'Red Russian Kale',sci:'Brassica napus var. pabularia',type:'Leafy green, biennial',location:'Indoor',icon:'🥬',
+   temp:'55–75°F (13–24°C); optimal 60–70°F; tolerates light frost',ph:'6.0–7.5',
+   light:'Full sun to partial shade; min 4–6 hrs daily',
+   water:'~0.5 in. per week; keep consistently moist; water at base to avoid leaf disease',
+   lifespan:'Biennial; harvest from ~58 days; year 2 it flowers and sets seed',
+   fruit:'Leafy green — no fruit. Harvest leaves continuously once plant reaches 8–10 in.',
+   description:'Flat, deeply toothed grey-green leaves with distinctive purple veins and stems. Tender texture — suited to raw salads and light cooking. Flavour sweetens after cooler temperatures or light frost.',
+   harvesting:'Harvest outer leaves from the bottom up, leaving the central growing tip intact. Take no more than one-third of leaves at a time. Continuous harvesting prolongs the productive season.',
+   pruning:'No traditional pruning needed. Remove yellowing lower leaves regularly for airflow. If the plant bolts, snip the flower buds — they are edible like broccoli.',
+   waterFreq:4,lastWatered:'',notes:''},
+  {id:5,name:'Dwarf Mexican Lime',sci:'Citrus aurantifolia',type:'Key lime, dwarf citrus',location:'Indoor',icon:'🍋',
+   temp:'65–75°F (19–24°C) indoors; bring in when nights drop below 50°F',ph:'6.0–6.5 (tolerates 4.8–8.3)',
+   light:'Full sun, 6–8 hrs; south-facing window or grow light essential',
+   water:'Water when top 2 in. feel dry; water deeply then drain; never let sit in standing water',
+   lifespan:'Perennial evergreen; 20–50+ yrs; flowers and fruits year-round in good light',
+   fruit:'Dozens of limes per year on established container tree; heaviest bloom late spring–summer',
+   description:'Small, round, yellow-green limes ~1–2 in. diameter; more aromatic and acidic than Persian limes. The classic bartender\'s lime. Glossy evergreen foliage with fragrant white star-shaped blooms.',
+   harvesting:'Harvest when full-sized and skin shifts from dark green to slightly lighter. Traditionally picked green for peak acidity. Hand-pollinate indoors with a small brush between open blooms.',
+   pruning:'Prune lightly in late winter or early spring. Remove dead, crossing, or inward-growing branches. Avoid heavy pruning — limes fruit on new growth. Disinfect tools between cuts.',
+   waterFreq:7,lastWatered:'',notes:''},
+  {id:6,name:'Fignomenal Fig',sci:"Ficus carica 'PT-DF-14'",type:'Dwarf fig cultivar',location:'Indoor',icon:'🌿',
+   temp:'60–85°F (15–29°C) active; bring in before temps drop below 60°F',ph:'5.0–7.5; slightly acidic to neutral preferred',
+   light:'Full sun, 6–8 hrs; south-facing window or grow light; partial sun reduces yield',
+   water:'Allow top 1–2 in. to dry; ~once/week; inconsistent watering causes fruit to split',
+   lifespan:'Perennial deciduous; 20–50+ yrs in containers; fruits year-round indoors',
+   fruit:'Continuous throughout growing season; dozens of figs per year on an established plant',
+   description:'Compact dwarf reaching 28–30 in. tall. Dark brown skin with pinkish-red, honey-sweet interior. Large silvery-green maple-like foliage. Self-fertile. One of the few figs reliably bred for continuous indoor fruiting at truly dwarf size.',
+   harvesting:'Harvest when skin darkens to brown and fruit softens and hangs downward. Gently twist or snip. Consume within days — fresh figs are highly perishable. Do not harvest early; figs do not ripen after picking. Wear gloves — sap can irritate skin.',
+   pruning:'Minimal pruning due to compact size. In late winter while dormant, remove dead, damaged, or crossing branches. Avoid removing large amounts of foliage at once. Resume normal watering as new growth emerges.',
+   waterFreq:7,lastWatered:'',notes:''},
+  {id:7,name:'Black Mulberry',sci:'Morus nigra',type:'Dwarf black mulberry, container',location:'Indoor',icon:'🌳',
+   temp:'60–80°F (15–27°C) active; protect below 40°F indoors',ph:'5.0–7.0; slightly acidic to neutral',
+   light:'Full sun, 6–8 hrs direct; south-facing window or grow light; does not tolerate low light',
+   water:'Allow top 1 in. to dry; deep water weekly when fruiting; reduce in winter',
+   lifespan:'Perennial deciduous; potentially 100+ yrs in ground; container specimens 10–30+ yrs',
+   fruit:'Spring and fall crops; yield increases gradually over years',
+   description:'Dark purple-black berries ~¾–1 in. resembling large raspberries. Intensely sweet and juicy with refreshing tartness — widely regarded as the finest-flavoured mulberry. Stains heavily. Berries fall when fully ripe; best eaten the day of harvest.',
+   harvesting:'Ready when fully dark purple-black and releases with the lightest touch. Spread a sheet beneath and shake gently — ripe fruit drops naturally. Harvest daily during peak fruiting. Eat same day or freeze immediately.',
+   pruning:'Prune in late autumn or early winter to avoid sap bleeding. Remove dead, diseased, or crossing branches. Shape lightly for an open canopy. For containers, prune to manage size. Delay major cuts until after harvest season.',
+   waterFreq:7,lastWatered:'',notes:''}
+];
+
+let plants = [];
+let openCards = new Set();
+let activeFilter = 'all';
+let saveTimer = null;
+
+// ── JSONBin API ───────────────────────────────────────────────────────────────
+async function loadFromBin(){
+  const cfg = loadCfg();
+  if(!cfg.key || !cfg.bin){ showConfig(); return; }
+  setSyncing(true);
+  try {
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${cfg.bin}/latest`, {
+      headers: { 'X-Master-Key': cfg.key }
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const stored = data.record;
+    // If bin is empty/fresh, seed with defaults
+    if(!stored.plants || stored.plants.length === 0){
+      plants = DEFAULT_PLANTS;
+      await saveToBin();
+    } else {
+      plants = stored.plants;
+    }
+    render();
+    showStatus('Synced ✓', 'ok');
+  } catch(e) {
+    showStatus('Sync failed — check your API key and Bin ID in Settings ⚙', 'err');
+  }
+  setSyncing(false);
+}
+
+async function saveToBin(){
+  const cfg = loadCfg();
+  if(!cfg.key || !cfg.bin) return;
+  try {
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${cfg.bin}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.key },
+      body: JSON.stringify({ plants })
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    showStatus('Saved ✓', 'ok');
+  } catch(e) {
+    showStatus('Save failed — data may not persist', 'err');
+  }
+}
+
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveToBin, 1200);
+}
+
+function syncNow(){ loadFromBin(); }
+
+// ── status banner ─────────────────────────────────────────────────────────────
+let bannerTimer;
+function showStatus(msg, type){
+  const b = document.getElementById('statusBanner');
+  b.textContent = msg;
+  b.className = 'show ' + type;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=>{ b.className=''; }, 3000);
+}
+
+function setSyncing(v){
+  document.getElementById('syncBtn').classList.toggle('syncing', v);
+}
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+const today = ()=>{ const d=new Date(); d.setHours(0,0,0,0); return d; };
+function daysAgo(s){ if(!s) return null; const d=new Date(s+'T00:00:00'); d.setHours(0,0,0,0); return Math.floor((today()-d)/864e5); }
+function daysUntil(lw,f){ const a=daysAgo(lw); return a===null?null:f-a; }
+function fmtDate(s){ if(!s) return 'Not yet recorded'; const d=new Date(s+'T00:00:00'); return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+function todayStr(){ return today().toISOString().split('T')[0]; }
+
+function waterStatus(p){
+  const d=daysUntil(p.lastWatered,p.waterFreq);
+  if(d===null) return {pill:'Check plant',pillCls:'due-due',lbl:'No watering logged',lblCls:'w-due'};
+  if(d<=0)     return {pill:`Overdue ${Math.abs(d)}d`,pillCls:'due-due',lbl:'Water now',lblCls:'w-due'};
+  if(d<=2)     return {pill:`Due in ${d}d`,pillCls:'due-soon',lbl:'Water soon',lblCls:'w-soon'};
+                return {pill:`${d}d until due`,pillCls:'due-ok',lbl:'Good',lblCls:'w-ok'};
+}
+
+// ── filter / render ───────────────────────────────────────────────────────────
+function setFilter(f,btn){
+  activeFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function toggleCard(id){
+  if(openCards.has(id)) openCards.delete(id); else openCards.add(id);
+  render();
+}
+
+function render(){
+  const list = document.getElementById('plantList');
+  let fp = plants;
+  if(activeFilter==='indoor')  fp=plants.filter(p=>p.location==='Indoor');
+  else if(activeFilter==='outdoor') fp=plants.filter(p=>p.location==='Outdoor');
+  else if(activeFilter==='due')     fp=plants.filter(p=>{ const d=daysUntil(p.lastWatered,p.waterFreq); return d===null||d<=0; });
+
+  if(!fp.length){ list.innerHTML='<div class="empty-state">No plants here yet.</div>'; return; }
+
+  list.innerHTML = fp.map(p=>{
+    const ws   = waterStatus(p);
+    const open = openCards.has(p.id);
+    const ts   = todayStr();
+    return `
+    <div class="plant-card">
+      <div class="card-header" onclick="toggleCard(${p.id})">
+        <div class="card-left">
+          <div class="plant-emoji">${p.icon||'🌱'}</div>
+          <div>
+            <div class="plant-name">${p.name}</div>
+            <div class="plant-sci">${p.sci||''}</div>
+          </div>
+        </div>
+        <div class="card-right">
+          <span class="loc-badge">${p.location}</span>
+          <span class="water-pill ${ws.lblCls}">${ws.lbl}</span>
+        </div>
+      </div>
+      <div class="card-body ${open?'open':''}">
+        <div class="sec-label">Care requirements</div>
+        <div class="care-grid">
+          <div class="care-item"><div class="ci-label">Temperature</div><div class="ci-val">${p.temp}</div></div>
+          <div class="care-item"><div class="ci-label">Soil pH</div><div class="ci-val">${p.ph}</div></div>
+          <div class="care-item span2"><div class="ci-label">Light</div><div class="ci-val">${p.light}</div></div>
+          <div class="care-item span2"><div class="ci-label">Watering needs</div><div class="ci-val">${p.water}</div></div>
+          <div class="care-item"><div class="ci-label">Lifespan</div><div class="ci-val">${p.lifespan}</div></div>
+          <div class="care-item"><div class="ci-label">Fruit / yield</div><div class="ci-val">${p.fruit}</div></div>
+        </div>
+        <div class="sec-label">Fruit &amp; plant health</div>
+        <div class="info-block"><div class="ib-title">Description</div><div class="ib-text">${p.description||'—'}</div></div>
+        <div class="info-block"><div class="ib-title">Harvesting</div><div class="ib-text">${p.harvesting||'—'}</div></div>
+        <div class="info-block"><div class="ib-title">Pruning</div><div class="ib-text">${p.pruning||'—'}</div></div>
+        <div class="sec-label">Watering tracker</div>
+        <div class="water-box">
+          <div class="water-box-top">
+            <span class="water-box-title">Log a watering</span>
+            <span class="due-pill ${ws.pillCls}">${ws.pill}</span>
+          </div>
+          <div class="water-controls">
+            <input type="date" class="date-input" id="di_${p.id}" value="${ts}" max="${ts}">
+            <button class="log-btn" onclick="event.stopPropagation();logWater(${p.id})">Log</button>
+          </div>
+          <div class="last-logged">Last logged: ${fmtDate(p.lastWatered)}</div>
+        </div>
+        <div class="sec-label">Notes</div>
+        <textarea class="notes-ta" id="nt_${p.id}" placeholder="Add notes…"
+          onclick="event.stopPropagation()"
+          onblur="saveNote(${p.id})">${p.notes||''}</textarea>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── actions ───────────────────────────────────────────────────────────────────
+function logWater(id){
+  const inp = document.getElementById('di_'+id);
+  if(!inp||!inp.value) return;
+  plants = plants.map(p=>p.id===id?{...p,lastWatered:inp.value}:p);
+  scheduleSave(); render();
+}
+
+function saveNote(id){
+  const ta = document.getElementById('nt_'+id);
+  if(!ta) return;
+  plants = plants.map(p=>p.id===id?{...p,notes:ta.value}:p);
+  scheduleSave();
+}
+
+function toggleAddForm(){ document.getElementById('addForm').classList.toggle('open'); }
+
+function addPlant(){
+  const name = document.getElementById('nName').value.trim();
+  if(!name) return;
+  plants.push({
+    id: Date.now(),
+    name,
+    sci:     document.getElementById('nSci').value.trim()||'',
+    type:    document.getElementById('nType').value.trim()||'Plant',
+    location:document.getElementById('nLoc').value,
+    icon:    document.getElementById('nEmoji').value.trim()||'🌱',
+    temp:    document.getElementById('nTemp').value.trim()||'—',
+    ph:      document.getElementById('nPH').value.trim()||'—',
+    light:   document.getElementById('nLight').value.trim()||'—',
+    water:   document.getElementById('nWater').value.trim()||'—',
+    lifespan:document.getElementById('nLife').value.trim()||'—',
+    fruit:   document.getElementById('nFruit').value.trim()||'—',
+    description:document.getElementById('nDesc').value.trim()||'—',
+    harvesting: document.getElementById('nHarvest').value.trim()||'—',
+    pruning:    document.getElementById('nPrune').value.trim()||'—',
+    waterFreq:  parseInt(document.getElementById('nFreq').value)||7,
+    lastWatered:'', notes:''
+  });
+  scheduleSave();
+  document.getElementById('addForm').classList.remove('open');
+  ['nName','nSci','nType','nTemp','nPH','nLight','nWater','nLife','nFruit','nDesc','nHarvest','nPrune','nEmoji'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('nFreq').value=7;
+  render();
+}
+
+function showConfig(){
+  const cfg=loadCfg();
+  document.getElementById('cfgKey').value=cfg.key||'';
+  document.getElementById('cfgBin').value=cfg.bin||'';
+  document.getElementById('configScreen').classList.add('show');
+  document.getElementById('addSection').style.display='none';
+  document.getElementById('plantList').innerHTML='';
+}
+
+// ── boot ──────────────────────────────────────────────────────────────────────
+(function init(){
+  const cfg = loadCfg();
+  if(!cfg.key || !cfg.bin){
+    showConfig();
+  } else {
+    document.getElementById('addSection').style.display='';
+    loadFromBin();
+  }
+})();
+</script>
+</body>
+</html>
